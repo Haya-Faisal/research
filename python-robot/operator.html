@@ -1,15 +1,53 @@
-<video id="v" autoplay playsinline muted></video>
+<button id="start">Start</button>
+<p id="msg"></p>
+<video id="remote" autoplay playsinline width="480"></video>
+<video id="local" autoplay muted playsinline width="160"></video>
 <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
 <script>
-  const peer = new Peer();
-  peer.on("open", () => {
-    const conn = peer.connect("my-robot-1234"); //connect witht he same id as robot.html
-    conn.on("open", () => {
-      setInterval(() => conn.send({ left: 50, right: 50, tilt: 90 }), 500);
+  const ROBOT_ID = "my-robot-1234"; // same ID as robot.html
+  const msg = document.getElementById("msg");
+  const remote = document.getElementById("remote");
+
+  document.getElementById("start").onclick = async () => {
+    document.getElementById("start").disabled = true;
+
+    let stream = null;
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({
+        video: true,
+        audio: true,
+      });
+    } catch (e) {
+      try {
+        stream = await navigator.mediaDevices.getUserMedia({
+          video: true,
+          audio: false,
+        });
+      } catch (e2) {
+        msg.textContent =
+          "No camera or mic available (" + e2.name + "), receiving only.";
+      }
+    }
+    if (stream) document.getElementById("local").srcObject = stream;
+
+    const peer = new Peer();
+    peer.on("open", () => {
+      const conn = peer.connect(ROBOT_ID);
+      conn.on("open", () => {
+        if (stream) {
+          const call = peer.call(ROBOT_ID, stream);
+          call.on("stream", (s) => (remote.srcObject = s));
+        } else {
+          conn.send({ hello: "no-media" });
+        }
+        // replace these test values with your joystick later
+        setInterval(() => conn.send({ left: 50, right: 50, tilt: 90 }), 500);
+      });
     });
-  });
-  peer.on("call", (call) => {
-    call.answer();
-    call.on("stream", (s) => (document.getElementById("v").srcObject = s));
-  });
+    peer.on("call", (call) => {
+      // used when the operator has no media
+      call.answer();
+      call.on("stream", (s) => (remote.srcObject = s));
+    });
+  };
 </script>
