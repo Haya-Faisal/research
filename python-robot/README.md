@@ -58,14 +58,12 @@ the built-in LED while commands arrive and stops after 0.5 seconds of silence.
 Terminal 1:
 
 ```bash
-cd server
 python3 server.py
 ```
 
 Terminal 2:
 
 ```bash
-cd web
 python3 -m http.server 8000
 ```
 
